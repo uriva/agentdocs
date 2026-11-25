@@ -24,7 +24,7 @@ https://safescript.dev
 Agents do not generate identities. Ask the user to create one in the web UI and
 export it:
 
-1. Open **https://agentdocs-nine.vercel.app** and sign in.
+1. Open **https://agentdocs.uriv.me** and sign in.
 2. Create or choose an identity and click **Export**.
 3. Copy the base64url exported bundle.
 4. Pass it as the **`agentdocsIdentity`** parameter to every function (see

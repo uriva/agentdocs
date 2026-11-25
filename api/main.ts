@@ -17,6 +17,7 @@ app.use(
     origin: (origin) => {
       const allowed = [
         "http://localhost:3000",
+        "https://agentdocs.uriv.me",
         "https://agentdocs.dev",
         "https://web-uri1.vercel.app",
       ];

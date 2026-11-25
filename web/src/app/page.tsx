@@ -110,9 +110,7 @@ function LandingPage() {
               <div className="animate-fade-up delay-3 flex items-center gap-3 pt-2">
                 <SignInButton size="lg" />
                 <a
-                  href="https://agentdocs.uriv.me/docs"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href="/docs"
                   className="text-sm text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Read the docs

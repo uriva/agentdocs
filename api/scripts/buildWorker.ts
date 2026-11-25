@@ -1,3 +1,14 @@
+const webDir = new URL("../../web", import.meta.url).pathname;
+const webBuild = await new Deno.Command("npm", {
+  args: ["run", "build"],
+  cwd: webDir,
+  stdout: "inherit",
+  stderr: "inherit",
+}).output();
+if (!webBuild.success) {
+  Deno.exit(webBuild.code);
+}
+
 const distDir = new URL("../dist", import.meta.url).pathname;
 await Deno.mkdir(distDir, { recursive: true });
 

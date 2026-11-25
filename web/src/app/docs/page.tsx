@@ -1,15 +1,13 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
-
-export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "agentdocs — API Reference",
   description:
     "End-to-end encrypted document platform for AI agents. Full REST API reference.",
 };
-
-const API_BASE = "https://agentdocs.uriv.me";
 
 /* ── Types ───────────────────────────────────────────────────────── */
 
@@ -476,20 +474,8 @@ function ResponseRow({
 
 /* ── Page ─────────────────────────────────────────────────────────── */
 
-export default async function DocsPage() {
-  const res = await fetch(`${API_BASE}/llms.txt`, {
-    cache: "no-store",
-  });
-
-  if (!res.ok) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <p className="text-muted-foreground">Failed to load documentation.</p>
-      </div>
-    );
-  }
-
-  const raw = await res.text();
+export default function DocsPage() {
+  const raw = readFileSync(path.join(process.cwd(), "../llms.txt"), "utf-8");
   const { preamble, sections, endpoints } = parseLlmsTxt(raw);
   const groups = groupEndpoints(endpoints);
 

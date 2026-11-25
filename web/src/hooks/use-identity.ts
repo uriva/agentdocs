@@ -19,7 +19,13 @@ import {
   type IdentityKeyPair,
 } from "@/lib/crypto";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8787";
+function getApiUrl(): string {
+  if (process.env.NEXT_PUBLIC_API_URL) return process.env.NEXT_PUBLIC_API_URL;
+  if (typeof window !== "undefined" && window.location.hostname === "localhost") {
+    return "http://localhost:8787";
+  }
+  return "";
+}
 
 interface UseIdentityReturn {
   /** All stored identities */
@@ -75,7 +81,7 @@ export function useIdentity(): UseIdentityReturn {
       const keyPair = await generateIdentityKeyPair();
 
       // 2. Register public keys with the API
-      const res = await fetch(`${API_URL}/register-identity`, {
+      const res = await fetch(`${getApiUrl()}/register-identity`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

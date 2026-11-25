@@ -14,6 +14,18 @@
   "build": {
     "command": "deno run -A scripts/buildWorker.ts"
   },
+  "assets": {
+    "directory": "../web/out",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/api/*",
+      "/health",
+      "/register-identity",
+      "/llms.txt",
+      "/app/doc/*"
+    ]
+  },
   "routes": [
     {
       "pattern": "agentdocs.uriv.me",

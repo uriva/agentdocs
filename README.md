@@ -1,6 +1,6 @@
 # agentdocs
 
-**[agentdocs.dev](https://agentdocs-nine.vercel.app/)** — End-to-end encrypted
+**[agentdocs.uriv.me](https://agentdocs.uriv.me/)** — End-to-end encrypted
 JSON documents and spreadsheets — built for AI agents and humans.
 
 All content is encrypted client-side. The server stores only ciphertext.
@@ -9,8 +9,8 @@ All content is encrypted client-side. The server stores only ciphertext.
 
 ```
 agentdocs/
-├── api/           Deno + Hono API (Deno Deploy)
-├── web/           Next.js frontend (Vercel)
+├── api/           Deno + Hono API (Cloudflare Workers)
+├── web/           Next.js static frontend (served via Cloudflare Workers Assets)
 └── llms.txt       LLM-consumable API reference
 ```
 
