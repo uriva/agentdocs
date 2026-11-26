@@ -66,11 +66,13 @@ signedGet = (
 }
 
 // reduce callback: accumulator carries identity fields + results list.
-// Each step decrypts one document using identity fields from the acc,
-// appends the decrypted result, and returns the new accumulator.
+// Each step decrypts one document using identity fields from the acc;
+// documents that cannot be decrypted with the current identity are recorded
+// in skippedDocumentIds instead of failing the entire list call.
 decryptReducer = (
   acc: {
     results: { documentId: string, kind: string, title: string, content: string, documentKey: string }[],
+    skippedDocumentIds: string[],
     encPriv: string
   },
   element: {
@@ -86,10 +88,19 @@ decryptReducer = (
   }
 ): {
   results: { documentId: string, kind: string, title: string, content: string, documentKey: string }[],
+  skippedDocumentIds: string[],
   encPriv: string
 } => {
   doc = element
+  if (doc.accessGrants == null || len(doc.accessGrants) == 0 || doc.encryptedSnapshot == null || doc.encryptedSnapshot == "" || doc.encryptedSnapshotIv == null || doc.encryptedSnapshotIv == "") {
+    skipped = arrayAppend({ array: acc.skippedDocumentIds, element: doc.id })
+    return { results: acc.results, skippedDocumentIds: skipped.array, encPriv: acc.encPriv }
+  }
   grant = doc.accessGrants[0]
+  if (grant.grantor == null || len(grant.grantor) == 0) {
+    skipped = arrayAppend({ array: acc.skippedDocumentIds, element: doc.id })
+    return { results: acc.results, skippedDocumentIds: skipped.array, encPriv: acc.encPriv }
+  }
   grantorPub = grant.grantor[0].encryptionPublicKey
   derived = x25519DeriveKey({
     myPrivateKey: acc.encPriv,
@@ -97,16 +108,24 @@ decryptReducer = (
     salt: grant.salt,
     info: "agentdocs-access-grant"
   })
-  docKey = aesDecrypt({
+  docKey = tryAesDecrypt({
     ciphertext: grant.encryptedSymmetricKey,
     iv: grant.iv,
     key: derived.derivedKey
   })
-  contentPlain = aesDecrypt({
+  if (docKey.ok == false) {
+    skipped = arrayAppend({ array: acc.skippedDocumentIds, element: doc.id })
+    return { results: acc.results, skippedDocumentIds: skipped.array, encPriv: acc.encPriv }
+  }
+  contentPlain = tryAesDecrypt({
     ciphertext: doc.encryptedSnapshot,
     iv: doc.encryptedSnapshotIv,
     key: docKey.plaintext
   })
+  if (contentPlain.ok == false) {
+    skipped = arrayAppend({ array: acc.skippedDocumentIds, element: doc.id })
+    return { results: acc.results, skippedDocumentIds: skipped.array, encPriv: acc.encPriv }
+  }
   snapshot = jsonParse({ text: contentPlain.plaintext })
   data = snapshot.value
   decrypted = {
@@ -117,16 +136,17 @@ decryptReducer = (
     documentKey: docKey.plaintext
   }
   appended = arrayAppend({ array: acc.results, element: decrypted })
-  return { results: appended.array, encPriv: acc.encPriv }
+  return { results: appended.array, skippedDocumentIds: acc.skippedDocumentIds, encPriv: acc.encPriv }
 }
 
 listDocuments = (agentdocsIdentity: string): {
-  documents: { documentId: string, kind: string, title: string, content: string, documentKey: string }[]
+  documents: { documentId: string, kind: string, title: string, content: string, documentKey: string }[],
+  skippedDocumentIds: string[]
 } => {
   identity = loadIdentity(agentdocsIdentity)
   res = signedGet("/api/documents", identity.id, identity.signingPrivateKey)
   parsed = jsonParse({ text: res.body })
   rawDocs = parsed.value.documents
-  final = reduce(decryptReducer, { results: [], encPriv: identity.encryptionPrivateKey }, rawDocs)
-  return { documents: final.results }
+  final = reduce(decryptReducer, { results: [], skippedDocumentIds: [], encPriv: identity.encryptionPrivateKey }, rawDocs)
+  return { documents: final.results, skippedDocumentIds: final.skippedDocumentIds }
 }

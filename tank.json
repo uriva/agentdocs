@@ -1,6 +1,6 @@
 {
   "name": "@uriva/agentdocs",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "repository": "https://github.com/uriva/agentdocs",
   "description": "End-to-end encrypted JSON documents for AI agents — store, retrieve, and share via safescript.",
   "visibility": "public",
