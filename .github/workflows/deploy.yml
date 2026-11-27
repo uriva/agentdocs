@@ -55,4 +55,5 @@ jobs:
         env:
           INSTANT_APP_ID: ${{ secrets.INSTANT_APP_ID }}
           INSTANT_ADMIN_TOKEN: ${{ secrets.INSTANT_ADMIN_TOKEN }}
+          INSTANT_CLI_API_URI: https://api.instantdb.uriv.me
         run: yes Yes | npx instant-cli push perms --app $INSTANT_APP_ID

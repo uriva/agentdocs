@@ -3,8 +3,8 @@
 
 const getInstantAppId = () => Deno.env.get("INSTANT_APP_ID") || "";
 const getInstantAdminToken = () => Deno.env.get("INSTANT_ADMIN_TOKEN") || "";
-
-const INSTANT_API = "https://api.instantdb.com/admin";
+const getInstantApi = () =>
+  Deno.env.get("INSTANT_API_URL") || "https://api.instantdb.uriv.me/admin";
 
 interface InstantQuery {
   [namespace: string]: {
@@ -24,7 +24,7 @@ interface TransactionStep {
 // ─── Query Helper ─────────────────────────────────────────────────────────────
 
 async function query(q: InstantQuery): Promise<Record<string, unknown[]>> {
-  const res = await fetch(`${INSTANT_API}/query`, {
+  const res = await fetch(`${getInstantApi()}/query`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -45,7 +45,7 @@ async function query(q: InstantQuery): Promise<Record<string, unknown[]>> {
 // ─── Transaction Helper ───────────────────────────────────────────────────────
 
 async function transact(steps: unknown[]): Promise<unknown> {
-  const res = await fetch(`${INSTANT_API}/transact`, {
+  const res = await fetch(`${getInstantApi()}/transact`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
