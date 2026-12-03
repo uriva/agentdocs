@@ -1,14 +1,19 @@
-export const permissions = {
+import type { InstantRules } from "@instantdb/react";
+
+const rules = {
   documents: {
-    allow: { read: "auth != null" },
+    allow: { view: "auth != null" },
   },
   edits: {
-    allow: { read: "auth != null" },
+    allow: { view: "auth != null" },
   },
   accessGrants: {
-    allow: { read: "auth != null" },
+    allow: { view: "auth != null" },
   },
   identities: {
-    allow: { read: "auth != null" },
+    allow: { view: "auth != null" },
   },
-};
+} satisfies InstantRules;
+
+export const permissions = rules;
+export default rules;
