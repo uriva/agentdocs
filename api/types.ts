@@ -6,6 +6,7 @@ export type AppEnv = {
     identityKeys: {
       signingPublicKey: string;
       encryptionPublicKey: string;
+      algorithmSuite?: string;
     };
     rawBody: string;
   };

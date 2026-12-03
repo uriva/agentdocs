@@ -128,7 +128,9 @@ export function generateReadmeSection(): string {
   sections.push("|--------|-------------|");
   sections.push("| `X-Identity-Id` | Your identity ID |");
   sections.push("| `X-Timestamp` | Current Unix timestamp in milliseconds |");
-  sections.push("| `X-Signature` | Base64url-encoded Ed25519 signature |");
+  sections.push(
+    "| `X-Signature` | Base64url-encoded Ed25519+ML-DSA-65 hybrid signature (legacy v1 Ed25519 also supported) |",
+  );
   sections.push("");
   sections.push(
     "The signature covers: `METHOD\\nPATH\\nTIMESTAMP\\nSHA256(BODY)`",
@@ -187,11 +189,13 @@ export function generateLlmsTxt(): string {
   lines.push("");
   lines.push("## Authentication");
   lines.push("");
-  lines.push("Routes under /api/* require Ed25519 signature auth via headers:");
+  lines.push(
+    "Routes under /api/* require Ed25519+ML-DSA-65 hybrid signature auth (legacy v1 Ed25519 also supported) via headers:",
+  );
   lines.push("- X-Identity-Id: identity UUID");
   lines.push("- X-Timestamp: Unix ms");
   lines.push(
-    "- X-Signature: base64url Ed25519 sig over METHOD\\nPATH\\nTIMESTAMP\\nSHA256(BODY)",
+    "- X-Signature: base64url Ed25519+ML-DSA-65 sig (or legacy v1 Ed25519) over METHOD\\nPATH\\nTIMESTAMP\\nSHA256(BODY)",
   );
   lines.push("");
   lines.push("## Endpoints");
@@ -274,8 +278,12 @@ export function generateLlmsTxt(): string {
   lines.push("");
   lines.push("## Encryption model");
   lines.push("- Documents are E2E encrypted with AES-256-GCM");
-  lines.push("- Keys are exchanged using X25519 key agreement");
-  lines.push("- Edits are signed with Ed25519 for tamper detection");
+  lines.push(
+    "- Keys are exchanged using hybrid post-quantum X25519+ML-KEM-768 (with legacy v1 X25519 fallback)",
+  );
+  lines.push(
+    "- Edits and requests are signed with hybrid post-quantum Ed25519+ML-DSA-65 (with legacy v1 Ed25519 fallback)",
+  );
   lines.push(
     "- The server stores only ciphertext; decryption happens client-side",
   );

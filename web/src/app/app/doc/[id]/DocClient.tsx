@@ -463,7 +463,7 @@ export default function DocClient() {
               : `${content.length} chars`}
           </span>
           <span className="text-[10px] font-mono text-muted-foreground/40">
-            AES-256-GCM + Ed25519
+            AES-256-GCM + {active?.keyPair?.algorithm?.signing || "Ed25519+ML-DSA-65"}
           </span>
         </div>
       </footer>

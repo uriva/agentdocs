@@ -179,8 +179,14 @@ documentsRouter.post("/:id/share", async (c) => {
     }, 400);
   }
 
-  const { granteeIdentityId, encryptedSymmetricKey, iv, salt, algorithm } =
-    parsed.data;
+  const {
+    granteeIdentityId,
+    encryptedSymmetricKey,
+    iv,
+    salt,
+    kemCiphertext,
+    algorithm,
+  } = parsed.data;
 
   const grant = await createAccessGrant({
     documentId,
@@ -189,6 +195,7 @@ documentsRouter.post("/:id/share", async (c) => {
     encryptedSymmetricKey,
     iv,
     salt,
+    kemCiphertext,
     algorithm,
   });
 

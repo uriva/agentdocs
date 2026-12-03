@@ -67,7 +67,13 @@ async function transact(steps: unknown[]): Promise<unknown> {
 
 export async function getIdentityPublicKeys(
   identityId: string,
-): Promise<{ signingPublicKey: string; encryptionPublicKey: string } | null> {
+): Promise<
+  {
+    signingPublicKey: string;
+    encryptionPublicKey: string;
+    algorithmSuite?: string;
+  } | null
+> {
   const result = await query({
     identities: {
       $: { where: { id: identityId } },
@@ -78,6 +84,7 @@ export async function getIdentityPublicKeys(
     id: string;
     signingPublicKey: string;
     encryptionPublicKey: string;
+    algorithmSuite?: string;
   }>;
 
   if (!identities || identities.length === 0) return null;
@@ -85,6 +92,7 @@ export async function getIdentityPublicKeys(
   return {
     signingPublicKey: identity.signingPublicKey,
     encryptionPublicKey: identity.encryptionPublicKey,
+    algorithmSuite: identity.algorithmSuite,
   };
 }
 
@@ -123,6 +131,7 @@ export async function createDocument(params: {
     encryptedSymmetricKey: string;
     iv: string;
     salt: string;
+    kemCiphertext?: string;
     algorithm: string;
   };
 }): Promise<{ id: string }> {
@@ -149,6 +158,9 @@ export async function createDocument(params: {
       encryptedSymmetricKey: params.accessGrant.encryptedSymmetricKey,
       iv: params.accessGrant.iv,
       salt: params.accessGrant.salt,
+      ...(params.accessGrant.kemCiphertext !== undefined
+        ? { kemCiphertext: params.accessGrant.kemCiphertext }
+        : {}),
       algorithm: params.accessGrant.algorithm,
       createdAt: Date.now(),
     }],
@@ -244,6 +256,7 @@ export async function createAccessGrant(params: {
   encryptedSymmetricKey: string;
   iv: string;
   salt: string;
+  kemCiphertext?: string;
   algorithm: string;
 }): Promise<{ id: string }> {
   const grantId = crypto.randomUUID();
@@ -253,6 +266,9 @@ export async function createAccessGrant(params: {
       encryptedSymmetricKey: params.encryptedSymmetricKey,
       iv: params.iv,
       salt: params.salt,
+      ...(params.kemCiphertext !== undefined
+        ? { kemCiphertext: params.kemCiphertext }
+        : {}),
       algorithm: params.algorithm,
       createdAt: Date.now(),
     }],
@@ -286,6 +302,7 @@ export async function getDocumentForIdentity(
     encryptedSymmetricKey: string;
     iv: string;
     salt: string;
+    kemCiphertext?: string;
     algorithm: string;
     document: Array<Record<string, unknown>>;
     grantor: Array<Record<string, unknown>>;
@@ -300,6 +317,9 @@ export async function getDocumentForIdentity(
       encryptedSymmetricKey: g.encryptedSymmetricKey,
       iv: g.iv,
       salt: g.salt,
+      ...(g.kemCiphertext !== undefined
+        ? { kemCiphertext: g.kemCiphertext }
+        : {}),
       algorithm: g.algorithm,
       grantor: g.grantor,
     })),
@@ -323,6 +343,7 @@ export async function getDocumentsForIdentity(
     encryptedSymmetricKey: string;
     iv: string;
     salt: string;
+    kemCiphertext?: string;
     algorithm: string;
     document: Array<Record<string, unknown>>;
     grantor: Array<Record<string, unknown>>;
@@ -348,6 +369,9 @@ export async function getDocumentsForIdentity(
       encryptedSymmetricKey: grant.encryptedSymmetricKey,
       iv: grant.iv,
       salt: grant.salt,
+      ...(grant.kemCiphertext !== undefined
+        ? { kemCiphertext: grant.kemCiphertext }
+        : {}),
       algorithm: grant.algorithm,
       grantor: grant.grantor,
     });

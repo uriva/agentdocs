@@ -12,6 +12,8 @@ import {
   sign,
   sha256Text,
   ALGORITHMS,
+  LEGACY_V1_ALGORITHMS,
+  type AlgorithmSuite,
 } from "@/lib/crypto";
 import type { StoredIdentity } from "@/lib/identity-store";
 import { emptySpreadsheet, type SpreadsheetData } from "@/lib/spreadsheet";
@@ -39,6 +41,7 @@ interface RawDocument {
     encryptedSymmetricKey: string;
     iv: string;
     salt: string;
+    kemCiphertext?: string;
     algorithm: string;
     grantor: Array<{ id: string; encryptionPublicKey: string }>;
     grantee: Array<{ id: string }>;
@@ -78,13 +81,23 @@ type SnapshotLike = {
   data?: SpreadsheetData;
 };
 
-function parseGrantAlgorithm(algorithm: string) {
+function parseGrantAlgorithm(
+  algorithm: string,
+  kemCiphertext?: string,
+): AlgorithmSuite {
   try {
     const parsed = JSON.parse(algorithm);
-    return parsed && typeof parsed === "object" ? parsed : ALGORITHMS;
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      typeof parsed.keyExchange === "string"
+    ) {
+      return parsed as AlgorithmSuite;
+    }
   } catch {
-    return ALGORITHMS;
+    // Legacy plain string (e.g. "AES-GCM-256" from safescript)
   }
+  return kemCiphertext ? ALGORITHMS : LEGACY_V1_ALGORITHMS;
 }
 
 function parseSnapshot(raw: string): SnapshotLike | null {
@@ -171,7 +184,7 @@ function parsePatchToSnapshot(patchRaw: string): SnapshotLike | null {
 
 async function decryptDocumentHeader(
   doc: { id: string; algorithm: string; encryptedSnapshot: string; encryptedSnapshotIv: string; createdAt: number },
-  grant: { encryptedSymmetricKey: string; iv: string; salt: string; algorithm: string; grantor: Array<{ id: string; encryptionPublicKey: string }> },
+  grant: { encryptedSymmetricKey: string; iv: string; salt: string; kemCiphertext?: string; algorithm: string; grantor: Array<{ id: string; encryptionPublicKey: string }> },
   identity: StoredIdentity,
 ): Promise<DocumentHeader | null> {
   if (!grant.grantor?.[0]) return null;
@@ -182,7 +195,8 @@ async function decryptDocumentHeader(
         encryptedSymmetricKey: grant.encryptedSymmetricKey,
         iv: grant.iv,
         salt: grant.salt,
-        algorithm: parseGrantAlgorithm(grant.algorithm),
+        ...(grant.kemCiphertext ? { kemCiphertext: grant.kemCiphertext } : {}),
+        algorithm: parseGrantAlgorithm(grant.algorithm, grant.kemCiphertext),
       },
       identity.keyPair.encryption.privateKey,
       grant.grantor[0].encryptionPublicKey,
@@ -298,6 +312,7 @@ export function useDocuments(identity: StoredIdentity | null) {
             encryptedSymmetricKey: (grant.encryptedSymmetricKey as string) || "",
             iv: (grant.iv as string) || "",
             salt: (grant.salt as string) || "",
+            kemCiphertext: (grant.kemCiphertext as string | undefined) || undefined,
             algorithm: (grant.algorithm as string) || "",
             grantor: grantor.map((g) => ({
               id: (g.id as string) || "",
@@ -347,7 +362,8 @@ export function useDocuments(identity: StoredIdentity | null) {
               encryptedSymmetricKey: grant.encryptedSymmetricKey,
               iv: grant.iv,
               salt: grant.salt,
-              algorithm: parseGrantAlgorithm(grant.algorithm),
+              ...(grant.kemCiphertext ? { kemCiphertext: grant.kemCiphertext } : {}),
+              algorithm: parseGrantAlgorithm(grant.algorithm, grant.kemCiphertext),
             },
             identity.keyPair.encryption.privateKey,
             grant.grantor[0].encryptionPublicKey,
@@ -441,6 +457,7 @@ export function useDocuments(identity: StoredIdentity | null) {
             encryptedSymmetricKey: grant.encryptedSymmetricKey,
             iv: grant.iv,
             salt: grant.salt,
+            ...(grant.kemCiphertext ? { kemCiphertext: grant.kemCiphertext } : {}),
             algorithm: JSON.stringify(grant.algorithm),
           },
         },

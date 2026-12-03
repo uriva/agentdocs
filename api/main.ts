@@ -1,6 +1,6 @@
 import { Hono } from "@hono/hono";
 import { cors } from "@hono/hono/cors";
-import { verifyRequest } from "./crypto.ts";
+import { parseSigningAlgorithm, verifyRequest } from "./crypto.ts";
 import { getIdentityPublicKeys } from "./db.ts";
 import { documentsRouter } from "./routes/documents.ts";
 import { identitiesRouter } from "./routes/identities.ts";
@@ -62,7 +62,7 @@ app.get("/docs", async (c) => {
 // Signature-based auth: every request must include:
 //   X-Identity-Id: <identity-id>
 //   X-Timestamp: <unix-ms>
-//   X-Signature: <base64url-encoded Ed25519 signature>
+//   X-Signature: <base64url-encoded Ed25519+ML-DSA-65 hybrid signature (or legacy v1 Ed25519)>
 //
 // The signature covers: METHOD\nPATH\nTIMESTAMP\nSHA256(BODY)
 
@@ -91,6 +91,7 @@ app.use("/api/*", async (c, next) => {
     ? undefined
     : await c.req.text();
 
+  const expectedAlgorithm = parseSigningAlgorithm(keys.algorithmSuite);
   const valid = await verifyRequest(
     c.req.method,
     new URL(c.req.url).pathname,
@@ -98,6 +99,7 @@ app.use("/api/*", async (c, next) => {
     body,
     signature,
     keys.signingPublicKey,
+    expectedAlgorithm,
   );
 
   if (!valid) {

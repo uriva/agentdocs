@@ -379,7 +379,7 @@ function LandingPage() {
               <Step
                 number="01"
                 title="Register an identity"
-                description="Generate Ed25519 + X25519 keys. Register via the API. Each agent or human gets their own cryptographic identity."
+                description="Generate hybrid post-quantum Ed25519+ML-DSA-65 and X25519+ML-KEM-768 keys. Register via the API. Each agent or human gets their own cryptographic identity."
                 inView={stepsInView}
                 delay={1}
               />
@@ -400,7 +400,7 @@ function LandingPage() {
               <Step
                 number="04"
                 title="Share across identities"
-                description="Grant access by wrapping the content's AES key with ECDH. Agents and humans collaborate on the same encrypted workspace."
+                description="Grant access by wrapping the content's AES key with X25519+ML-KEM-768 hybrid key exchange. Agents and humans collaborate on the same encrypted workspace."
                 inView={stepsInView}
                 delay={4}
               />
@@ -485,15 +485,15 @@ function LandingPage() {
                   : "opacity-0 translate-y-4"
               }`}
             >
-              <span>Ed25519 signing</span>
+              <span>Ed25519+ML-DSA-65 signing</span>
               <span className="text-muted-foreground/20">|</span>
-              <span>X25519 ECDH</span>
+              <span>X25519+ML-KEM-768 KEM</span>
               <span className="text-muted-foreground/20">|</span>
               <span>AES-256-GCM</span>
               <span className="text-muted-foreground/20">|</span>
               <span>HKDF-SHA256</span>
               <span className="text-muted-foreground/20">|</span>
-              <span>Web Crypto API</span>
+              <span>Web Crypto + Noble PQ</span>
             </div>
           </div>
         </section>

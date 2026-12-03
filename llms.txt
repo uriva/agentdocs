@@ -8,10 +8,10 @@
 
 ## Authentication
 
-Routes under /api/* require Ed25519 signature auth via headers:
+Routes under /api/* require Ed25519+ML-DSA-65 hybrid signature auth (legacy v1 Ed25519 also supported) via headers:
 - X-Identity-Id: identity UUID
 - X-Timestamp: Unix ms
-- X-Signature: base64url Ed25519 sig over METHOD\nPATH\nTIMESTAMP\nSHA256(BODY)
+- X-Signature: base64url Ed25519+ML-DSA-65 sig (or legacy v1 Ed25519) over METHOD\nPATH\nTIMESTAMP\nSHA256(BODY)
 
 ## Endpoints
 
@@ -23,12 +23,12 @@ Response (200, JSON):
 
 ### POST /register-identity [public]
 Register a new identity
-Creates a new cryptographic identity linked to an InstantDB user account. The caller provides their Ed25519 signing key and X25519 encryption key. No signature auth is required (the user authenticates via InstantDB).
+Creates a new cryptographic identity linked to an InstantDB user account. The caller provides their Ed25519+ML-DSA-65 hybrid signing key and X25519+ML-KEM-768 hybrid encryption key (legacy v1 Ed25519/X25519 also accepted). No signature auth is required (the user authenticates via InstantDB).
 Request body (JSON):
-  - signingPublicKey (string, required): Base64-encoded Ed25519 signing public key
-  - encryptionPublicKey (string, required): Base64-encoded X25519 encryption public key
+  - signingPublicKey (string, required): Base64url-encoded Ed25519+ML-DSA-65 hybrid signing public key (or legacy v1 Ed25519)
+  - encryptionPublicKey (string, required): Base64url-encoded X25519+ML-KEM-768 hybrid encryption public key (or legacy v1 X25519)
   - name (string, optional): Human-readable display name
-  - algorithmSuite (string, required): Algorithm suite identifier (e.g. Ed25519-X25519-AES256GCM)
+  - algorithmSuite (string, required): Algorithm suite JSON (e.g. {"signing":"Ed25519+ML-DSA-65","keyExchange":"X25519+ML-KEM-768","symmetric":"AES-GCM-256"})
   - userId (string, required): InstantDB user ID that owns this identity
 Response (200, JSON):
   - identity (object): 
@@ -42,8 +42,8 @@ Path params:
 Response (200, JSON):
   - identity (object): 
     - id (string): Identity ID
-    - signingPublicKey (string): Base64-encoded Ed25519 signing public key
-    - encryptionPublicKey (string): Base64-encoded X25519 encryption public key
+    - signingPublicKey (string): Base64url-encoded Ed25519+ML-DSA-65 hybrid signing public key (or legacy v1 Ed25519)
+    - encryptionPublicKey (string): Base64url-encoded X25519+ML-KEM-768 hybrid encryption public key (or legacy v1 X25519)
     - name (string): Display name
     - algorithmSuite (string): Algorithm suite identifier
 
@@ -89,6 +89,7 @@ Request body (JSON):
     - encryptedSymmetricKey (string, required): Document symmetric key, encrypted for the grantee
     - iv (string, required): IV used when encrypting the symmetric key
     - salt (string, required): Salt used in key derivation
+    - kemCiphertext (string, optional): Base64url-encoded ML-KEM-768 ciphertext (present for v2 X25519+ML-KEM-768 hybrid grants; omitted for legacy v1 X25519 grants)
     - algorithm (string, required): Encryption algorithm identifier (e.g. AES-GCM-256)
 Response (201, JSON):
   - document (object): 
@@ -105,7 +106,7 @@ Response (200, JSON):
     - id (string): 
     - encryptedPatch (string): Base64-encoded encrypted data
     - encryptedPatchIv (string): Base64-encoded initialization vector
-    - signature (string): Base64-encoded Ed25519 signature
+    - signature (string): Base64url-encoded Ed25519+ML-DSA-65 hybrid signature (legacy v1 Ed25519 also supported)
     - sequenceNumber (number): 
     - baseSequenceNumber (number): Snapshot sequence this patch was based on
     - resultingSnapshotHash (string): SHA-256 hash of plaintext snapshot after applying patch
@@ -115,13 +116,13 @@ Response (200, JSON):
 
 ### POST /api/documents/:id/edits [auth required]
 Add a document edit
-Appends an incremental encrypted patch and atomically updates the latest encrypted snapshot. Each edit includes an Ed25519 signature and resulting snapshot hash for verification.
+Appends an incremental encrypted patch and atomically updates the latest encrypted snapshot. Each edit includes an Ed25519+ML-DSA-65 hybrid signature (or legacy v1 Ed25519) and resulting snapshot hash for verification.
 Path params:
   - id: Document ID
 Request body (JSON):
   - encryptedPatch (string, required): Encrypted incremental patch payload
   - encryptedPatchIv (string, required): IV for the encrypted patch
-  - signature (string, required): Author's Ed25519 signature over the plaintext patch
+  - signature (string, required): Author's Ed25519+ML-DSA-65 hybrid signature (or legacy v1 Ed25519) over the plaintext patch
   - baseSequenceNumber (number, required): Current snapshot sequence expected by this patch
   - sequenceNumber (number, required): Next sequence number after applying this patch
   - resultingSnapshotHash (string, required): SHA-256 hash of resulting plaintext snapshot
@@ -142,6 +143,7 @@ Request body (JSON):
   - encryptedSymmetricKey (string, required): Document symmetric key, encrypted for the grantee
   - iv (string, required): IV used when encrypting the symmetric key
   - salt (string, required): Salt used in key derivation
+  - kemCiphertext (string, optional): Base64url-encoded ML-KEM-768 ciphertext (present for v2 X25519+ML-KEM-768 hybrid grants; omitted for legacy v1 X25519 grants)
   - algorithm (string, required): Encryption algorithm identifier (e.g. AES-GCM-256)
 Response (201, JSON):
   - accessGrant (object): 
@@ -195,6 +197,6 @@ When an event fires, agentdocs POSTs JSON to your URL with:
 
 ## Encryption model
 - Documents are E2E encrypted with AES-256-GCM
-- Keys are exchanged using X25519 key agreement
-- Edits are signed with Ed25519 for tamper detection
+- Keys are exchanged using hybrid post-quantum X25519+ML-KEM-768 (with legacy v1 X25519 fallback)
+- Edits and requests are signed with hybrid post-quantum Ed25519+ML-DSA-65 (with legacy v1 Ed25519 fallback)
 - The server stores only ciphertext; decryption happens client-side

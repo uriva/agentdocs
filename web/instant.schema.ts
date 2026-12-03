@@ -34,6 +34,7 @@ const _schema = i.schema({
       encryptedSymmetricKey: i.string(),
       iv: i.string(),
       salt: i.string(),
+      kemCiphertext: i.string().optional(),
       algorithm: i.string(),
       createdAt: i.number(),
     }),

@@ -21,8 +21,10 @@ const iv = z.string().describe("Base64-encoded initialization vector");
 const algorithm = z.string().describe(
   "Encryption algorithm identifier (e.g. AES-GCM-256)",
 );
-/** Base64-encoded Ed25519 signature */
-const signature = z.string().describe("Base64-encoded Ed25519 signature");
+/** Base64url-encoded Ed25519+ML-DSA-65 hybrid signature (or legacy v1 Ed25519) */
+const signature = z.string().describe(
+  "Base64url-encoded Ed25519+ML-DSA-65 hybrid signature (legacy v1 Ed25519 also supported)",
+);
 
 // ─── Shared sub-schemas ─────────────────────────────────────────────────────
 
@@ -32,6 +34,9 @@ const AccessGrantInput = z.object({
   ),
   iv: iv.describe("IV used when encrypting the symmetric key"),
   salt: z.string().describe("Salt used in key derivation"),
+  kemCiphertext: z.string().optional().describe(
+    "Base64url-encoded ML-KEM-768 ciphertext (present for v2 X25519+ML-KEM-768 hybrid grants; omitted for legacy v1 X25519 grants)",
+  ),
   algorithm,
 }).describe("Access grant: encrypted symmetric key bundle for a recipient");
 
@@ -42,6 +47,9 @@ const ShareInput = z.object({
   ),
   iv: iv.describe("IV used when encrypting the symmetric key"),
   salt: z.string().describe("Salt used in key derivation"),
+  kemCiphertext: z.string().optional().describe(
+    "Base64url-encoded ML-KEM-768 ciphertext (present for v2 X25519+ML-KEM-768 hybrid grants; omitted for legacy v1 X25519 grants)",
+  ),
   algorithm,
 }).describe("Share request: grant access to another identity");
 
@@ -57,14 +65,14 @@ export const HealthResponse = z.object({
 
 export const RegisterIdentityRequest = z.object({
   signingPublicKey: z.string().describe(
-    "Base64-encoded Ed25519 signing public key",
+    "Base64url-encoded Ed25519+ML-DSA-65 hybrid signing public key (or legacy v1 Ed25519)",
   ),
   encryptionPublicKey: z.string().describe(
-    "Base64-encoded X25519 encryption public key",
+    "Base64url-encoded X25519+ML-KEM-768 hybrid encryption public key (or legacy v1 X25519)",
   ),
   name: z.string().optional().describe("Human-readable display name"),
   algorithmSuite: z.string().describe(
-    "Algorithm suite identifier (e.g. Ed25519-X25519-AES256GCM)",
+    'Algorithm suite JSON (e.g. {"signing":"Ed25519+ML-DSA-65","keyExchange":"X25519+ML-KEM-768","symmetric":"AES-GCM-256"})',
   ),
   userId: z.string().describe("InstantDB user ID that owns this identity"),
 }).describe("Create a new cryptographic identity");
@@ -81,10 +89,10 @@ export const GetIdentityResponse = z.object({
   identity: z.object({
     id: z.string().describe("Identity ID"),
     signingPublicKey: z.string().describe(
-      "Base64-encoded Ed25519 signing public key",
+      "Base64url-encoded Ed25519+ML-DSA-65 hybrid signing public key (or legacy v1 Ed25519)",
     ),
     encryptionPublicKey: z.string().describe(
-      "Base64-encoded X25519 encryption public key",
+      "Base64url-encoded X25519+ML-KEM-768 hybrid encryption public key (or legacy v1 X25519)",
     ),
     name: z.string().describe("Display name"),
     algorithmSuite: z.string().describe("Algorithm suite identifier"),
@@ -169,7 +177,7 @@ export const CreateEditRequest = z.object({
   ),
   encryptedPatchIv: iv.describe("IV for the encrypted patch"),
   signature: signature.describe(
-    "Author's Ed25519 signature over the plaintext patch",
+    "Author's Ed25519+ML-DSA-65 hybrid signature (or legacy v1 Ed25519) over the plaintext patch",
   ),
   baseSequenceNumber: z.number().int().min(0).describe(
     "Current snapshot sequence expected by this patch",
@@ -314,7 +322,7 @@ export const routes: RouteEntry[] = [
     summary: "Register a new identity",
     description:
       "Creates a new cryptographic identity linked to an InstantDB user account. " +
-      "The caller provides their Ed25519 signing key and X25519 encryption key. " +
+      "The caller provides their Ed25519+ML-DSA-65 hybrid signing key and X25519+ML-KEM-768 hybrid encryption key (legacy v1 Ed25519/X25519 also accepted). " +
       "No signature auth is required (the user authenticates via InstantDB).",
     auth: false,
     request: RegisterIdentityRequest,
@@ -386,7 +394,7 @@ export const routes: RouteEntry[] = [
     summary: "Add a document edit",
     description:
       "Appends an incremental encrypted patch and atomically updates the latest encrypted snapshot. " +
-      "Each edit includes an Ed25519 signature and resulting snapshot hash for verification.",
+      "Each edit includes an Ed25519+ML-DSA-65 hybrid signature (or legacy v1 Ed25519) and resulting snapshot hash for verification.",
     auth: true,
     request: CreateEditRequest,
     response: CreateEditResponse,

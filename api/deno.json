@@ -1,7 +1,9 @@
 {
   "imports": {
     "@hono/hono": "jsr:@hono/hono@^4.12.10",
+    "@noble/post-quantum": "npm:@noble/post-quantum@^0.7.1",
     "@std/": "jsr:@std/",
+    "@std/assert": "jsr:@std/assert@^1.0.0",
     "zod": "npm:zod@^3.23.0"
   },
   "tasks": {
@@ -9,6 +11,7 @@
     "deploy": "npx wrangler deploy",
     "dev": "deno run --allow-net --allow-env --allow-read main.ts",
     "start": "deno run --allow-net --allow-env --allow-read main.ts",
+    "test": "deno test --allow-env --allow-read",
     "generate-docs": "deno run --allow-write --allow-read generate-docs.ts"
   },
   "compilerOptions": {

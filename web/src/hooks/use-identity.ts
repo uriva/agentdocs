@@ -15,7 +15,6 @@ import {
 } from "@/lib/identity-store";
 import {
   generateIdentityKeyPair,
-  ALGORITHMS,
   type IdentityKeyPair,
 } from "@/lib/crypto";
 
@@ -88,7 +87,7 @@ export function useIdentity(): UseIdentityReturn {
           signingPublicKey: keyPair.signing.publicKey,
           encryptionPublicKey: keyPair.encryption.publicKey,
           name,
-          algorithmSuite: JSON.stringify(ALGORITHMS),
+          algorithmSuite: JSON.stringify(keyPair.algorithm),
           userId,
         }),
       });

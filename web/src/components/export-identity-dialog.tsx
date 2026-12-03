@@ -38,6 +38,8 @@ export function ExportIdentityDialog({
     return `${window.location.origin}/app#import/${exportString}`;
   }, [exportString]);
 
+  const canRenderQr = shareLink.length <= 2200;
+
   function handleCopy(type: "key" | "link") {
     const text = type === "key" ? exportString : shareLink;
     navigator.clipboard.writeText(text);
@@ -121,7 +123,7 @@ export function ExportIdentityDialog({
             </button>
           </div>
 
-          {view === "qr" ? (
+          {view === "qr" && canRenderQr ? (
             <div className="flex flex-col items-center gap-3">
               <div className="rounded-xl bg-white p-4">
                 <QRCodeSVG
@@ -135,6 +137,15 @@ export function ExportIdentityDialog({
               <p className="text-[11px] text-muted-foreground/60 text-center">
                 Scan with another device to import this identity
               </p>
+            </div>
+          ) : view === "qr" ? (
+            <div className="rounded-md bg-muted/50 border border-border px-3 py-4 text-center space-y-2">
+              <p className="text-xs text-muted-foreground">
+                This export payload exceeds QR code capacity. Use the Link / Key tab to copy it directly.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => setView("text")}>
+                Switch to Link / Key
+              </Button>
             </div>
           ) : (
             <div className="space-y-3">

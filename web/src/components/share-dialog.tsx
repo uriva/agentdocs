@@ -52,7 +52,7 @@ export function ShareDialog({ documentId, docKey, identity }: ShareDialogProps) 
         throw new Error("Identity not found or missing encryption key");
       }
 
-      // 2. Create access grant (ECDH key wrapping)
+      // 2. Create access grant (hybrid X25519+ML-KEM-768, or legacy v1 X25519 for v1 recipients)
       const grant = await cryptoCreateAccessGrant(
         docKey,
         identity.keyPair.encryption.privateKey,
@@ -68,6 +68,7 @@ export function ShareDialog({ documentId, docKey, identity }: ShareDialogProps) 
           encryptedSymmetricKey: grant.encryptedSymmetricKey,
           iv: grant.iv,
           salt: grant.salt,
+          ...(grant.kemCiphertext ? { kemCiphertext: grant.kemCiphertext } : {}),
           algorithm: JSON.stringify(grant.algorithm),
         },
       });
@@ -115,8 +116,8 @@ export function ShareDialog({ documentId, docKey, identity }: ShareDialogProps) 
           </DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
             Grant access to another identity. The document key will be
-            encrypted using ECDH key agreement — only the recipient can decrypt
-            it.
+            encrypted using hybrid post-quantum key exchange (X25519 + ML-KEM-768)
+            — only the recipient can decrypt it.
           </DialogDescription>
         </DialogHeader>
 
