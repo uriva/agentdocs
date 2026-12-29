@@ -1,7 +1,11 @@
 import { Hono } from "@hono/hono";
 import { cors } from "@hono/hono/cors";
 import { parseSigningAlgorithm, verifyRequest } from "./crypto.ts";
-import { getIdentityPublicKeys } from "./db.ts";
+import {
+  createIdentity,
+  getIdentityPublicKeys,
+  verifyInstantUserToken,
+} from "./db.ts";
 import { documentsRouter } from "./routes/documents.ts";
 import { identitiesRouter } from "./routes/identities.ts";
 import { webhooksRouter } from "./routes/webhooks.ts";
@@ -28,6 +32,7 @@ app.use(
     },
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowHeaders: [
+      "Authorization",
       "Content-Type",
       "X-Identity-Id",
       "X-Timestamp",
@@ -120,11 +125,30 @@ app.route("/api/documents", documentsRouter);
 app.route("/api/identities", identitiesRouter);
 app.route("/api/webhooks", webhooksRouter);
 
-// ─── Public Routes (no auth required) ────────────────────────────────────────
-// Identity registration (requires InstantDB account token, not identity signature)
+// ─── Identity Registration (requires verified InstantDB Bearer token) ────────
 
 app.post("/register-identity", async (c) => {
-  const body = await c.req.json();
+  const authHeader = c.req.header("Authorization") ?? "";
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  const refreshToken = match?.[1]?.trim();
+  if (!refreshToken) {
+    return c.json(
+      { error: "Unauthorized: InstantDB Bearer token required" },
+      401,
+    );
+  }
+
+  const verifiedUser = await verifyInstantUserToken(refreshToken);
+  if (!verifiedUser) {
+    return c.json({ error: "Unauthorized: invalid or expired token" }, 401);
+  }
+
+  let body: unknown;
+  try {
+    body = await c.req.json();
+  } catch {
+    return c.json({ error: "Invalid JSON body" }, 400);
+  }
   const parsed = RegisterIdentityRequest.safeParse(body);
 
   if (!parsed.success) {
@@ -134,14 +158,20 @@ app.post("/register-identity", async (c) => {
     }, 400);
   }
 
+  if (parsed.data.userId && parsed.data.userId !== verifiedUser.id) {
+    return c.json(
+      { error: "Forbidden: userId does not match authenticated user" },
+      403,
+    );
+  }
+
   try {
-    const { createIdentity } = await import("./db.ts");
     const identity = await createIdentity({
       signingPublicKey: parsed.data.signingPublicKey,
       encryptionPublicKey: parsed.data.encryptionPublicKey,
       name: parsed.data.name || "Unnamed Identity",
       algorithmSuite: parsed.data.algorithmSuite,
-      userId: parsed.data.userId,
+      userId: verifiedUser.id,
     });
 
     return c.json({ identity });

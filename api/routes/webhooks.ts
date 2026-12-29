@@ -2,6 +2,7 @@ import { Hono } from "@hono/hono";
 import {
   createWebhook,
   deleteWebhook,
+  getDocumentForIdentity,
   getWebhooksForIdentity,
   getWebhooksForResource,
   recordWebhookFailure,
@@ -18,6 +19,68 @@ function parseBody(
 ) {
   const raw = c.get("rawBody") as string | undefined ?? "";
   return JSON.parse(raw);
+}
+
+const isPrivateIpv4 = (host: string): boolean => {
+  const parts = host.split(".");
+  if (parts.length !== 4 || !parts.every((p) => /^(?:0|[1-9]\d{0,2})$/.test(p))) {
+    return false;
+  }
+  const [a, b, c] = parts.map(Number);
+  if (parts.some((p) => Number(p) > 255)) return true;
+  return a === 0 || a === 10 || a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    a >= 224;
+};
+
+export function isSafeWebhookUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== "https:") return false;
+  if (parsed.username || parsed.password) return false;
+
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(
+    /\.+$/,
+    "",
+  );
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".internal") ||
+    host.endsWith(".local") ||
+    host.endsWith(".home.arpa") ||
+    host === "metadata" ||
+    host === "metadata.google.internal" ||
+    host === "instance-data"
+  ) {
+    return false;
+  }
+  if (/^(?:0x[0-9a-f]+|\d+)$/i.test(host)) return false;
+  if (isPrivateIpv4(host)) return false;
+  if (host.includes(":")) {
+    // Reject loopback, unspecified, ULA (fc00::/7), link-local (fe80::/10),
+    // multicast (ff00::/8), IPv4-mapped/compatible, NAT64, 6to4, or zone IDs.
+    if (
+      host === "::" ||
+      host === "::1" ||
+      host.includes("%") ||
+      /^(?:fc|fd|fe[89ab]|ff|0*:0*:0*:0*:0*:ffff:|::ffff:|64:ff9b:|2002:|0*:[0-9a-f.]+$)/i
+        .test(host)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // ─── HMAC Signing ─────────────────────────────────────────────────────────────
@@ -83,9 +146,15 @@ export function fireWebhooks(
         });
 
         try {
+          if (!isSafeWebhookUrl(hook.url)) {
+            console.error(`Webhook ${hook.id} blocked unsafe URL`);
+            await recordWebhookFailure(hook.id);
+            continue;
+          }
           const signature = await signPayload(hook.secret, payload);
           const res = await fetch(hook.url, {
             method: "POST",
+            redirect: "error",
             headers: {
               "Content-Type": "application/json",
               "X-Webhook-Signature": signature,
@@ -155,9 +224,15 @@ webhooksRouter.post("/", async (c) => {
 
   const { url, resourceType, resourceId, events } = parsed.data;
 
-  // Validate HTTPS in production
-  if (!url.startsWith("https://") && !url.startsWith("http://localhost")) {
-    return c.json({ error: "Webhook URL must use HTTPS" }, 400);
+  // Verify caller has access to the target document
+  const authorizedDoc = await getDocumentForIdentity(resourceId, identityId);
+  if (!authorizedDoc) {
+    return c.json({ error: "Document not found or not authorized" }, 404);
+  }
+
+  // Validate public HTTPS URL (blocks SSRF to localhost/internal/private hosts)
+  if (!isSafeWebhookUrl(url)) {
+    return c.json({ error: "Webhook URL must be a public HTTPS URL" }, 400);
   }
 
   const secret = generateWebhookSecret();

@@ -74,7 +74,9 @@ export const RegisterIdentityRequest = z.object({
   algorithmSuite: z.string().describe(
     'Algorithm suite JSON (e.g. {"signing":"Ed25519+ML-DSA-65","keyExchange":"X25519+ML-KEM-768","symmetric":"AES-GCM-256"})',
   ),
-  userId: z.string().describe("InstantDB user ID that owns this identity"),
+  userId: z.string().optional().describe(
+    "InstantDB user ID that owns this identity (derived from Authorization Bearer token; must match if provided)",
+  ),
 }).describe("Create a new cryptographic identity");
 
 export const RegisterIdentityResponse = z.object({
@@ -321,10 +323,10 @@ export const routes: RouteEntry[] = [
     path: "/register-identity",
     summary: "Register a new identity",
     description:
-      "Creates a new cryptographic identity linked to an InstantDB user account. " +
-      "The caller provides their Ed25519+ML-DSA-65 hybrid signing key and X25519+ML-KEM-768 hybrid encryption key (legacy v1 Ed25519/X25519 also accepted). " +
-      "No signature auth is required (the user authenticates via InstantDB).",
-    auth: false,
+      "Creates a new cryptographic identity linked to the authenticated InstantDB user account. " +
+      "Requires an `Authorization: Bearer <instant-refresh-token>` header. " +
+      "The caller provides their Ed25519+ML-DSA-65 hybrid signing key and X25519+ML-KEM-768 hybrid encryption key (legacy v1 Ed25519/X25519 also accepted).",
+    auth: true,
     request: RegisterIdentityRequest,
     response: RegisterIdentityResponse,
     successStatus: 200,

@@ -101,6 +101,10 @@ documentsRouter.delete("/:id", async (c) => {
 documentsRouter.post("/:id/edits", async (c) => {
   const identityId = c.get("identityId") as string;
   const documentId = c.req.param("id");
+  const authorizedDoc = await getDocumentForIdentity(documentId, identityId);
+  if (!authorizedDoc) {
+    return c.json({ error: "not found or not authorized" }, 404);
+  }
   const raw = await parseBody(c);
   const parsed = CreateEditRequest.safeParse(raw);
 
@@ -160,7 +164,12 @@ documentsRouter.post("/:id/edits", async (c) => {
 
 // Get edits for a document
 documentsRouter.get("/:id/edits", async (c) => {
+  const identityId = c.get("identityId") as string;
   const documentId = c.req.param("id");
+  const authorizedDoc = await getDocumentForIdentity(documentId, identityId);
+  if (!authorizedDoc) {
+    return c.json({ error: "not found" }, 404);
+  }
   const edits = await getDocumentEdits(documentId);
   return c.json({ edits });
 });
@@ -169,6 +178,13 @@ documentsRouter.get("/:id/edits", async (c) => {
 documentsRouter.post("/:id/share", async (c) => {
   const grantorIdentityId = c.get("identityId") as string;
   const documentId = c.req.param("id");
+  const authorizedDoc = await getDocumentForIdentity(
+    documentId,
+    grantorIdentityId,
+  );
+  if (!authorizedDoc) {
+    return c.json({ error: "not found or not authorized" }, 404);
+  }
   const raw = await parseBody(c);
   const parsed = ShareDocumentRequest.safeParse(raw);
 

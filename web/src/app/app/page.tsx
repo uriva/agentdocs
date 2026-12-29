@@ -58,7 +58,14 @@ function AppShell() {
   const router = useRouter();
 
   const createWithUser = useCallback(
-    (name: string) => create(name, user!.id),
+    (name: string) => {
+      if (!user?.id || !user.refresh_token) {
+        return Promise.reject(
+          new Error("Please sign in again to create an identity"),
+        );
+      }
+      return create(name, user.id, user.refresh_token);
+    },
     [create, user],
   );
 

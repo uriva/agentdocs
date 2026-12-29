@@ -5,6 +5,39 @@ const getInstantAppId = () => Deno.env.get("INSTANT_APP_ID") || "";
 const getInstantAdminToken = () => Deno.env.get("INSTANT_ADMIN_TOKEN") || "";
 const getInstantApi = () =>
   Deno.env.get("INSTANT_API_URL") || "https://api.instantdb.uriv.me/admin";
+const getInstantApiOrigin = () => getInstantApi().replace(/\/admin\/?$/, "");
+
+export async function verifyInstantUserToken(
+  refreshToken: string,
+): Promise<{ id: string; email?: string | null } | null> {
+  const appId = getInstantAppId().trim();
+  const token = refreshToken.trim();
+  if (!appId || !token) return null;
+
+  try {
+    const res = await fetch(
+      `${getInstantApiOrigin()}/runtime/auth/verify_refresh_token?app_id=${
+        encodeURIComponent(appId)
+      }`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          "app-id": appId,
+          "refresh-token": token,
+        }),
+      },
+    );
+    if (!res.ok) return null;
+    const data = await res.json() as {
+      user?: { id?: string; email?: string | null };
+    };
+    if (!data?.user?.id) return null;
+    return { id: String(data.user.id), email: data.user.email ?? null };
+  } catch {
+    return null;
+  }
+}
 
 interface InstantQuery {
   [namespace: string]: {
@@ -114,6 +147,7 @@ export async function createIdentity(params: {
       userId: params.userId,
       createdAt: Date.now(),
     }],
+    ["link", "identities", id, { owner: params.userId }],
   ]);
 
   return { id };
@@ -383,27 +417,41 @@ export async function getDocumentsForIdentity(
 export async function deleteAllDocuments(
   identityId: string,
 ): Promise<{ deleted: number }> {
-  const docs = await getDocumentsForIdentity(identityId);
-  const docIds = docs.map((d: any) => d.id as string).filter(Boolean);
+  // Only delete documents created/owned by this identity, never shared documents.
+  const docQuery = await query({
+    documents: {
+      $: { where: { "creator.id": identityId } },
+    },
+  });
+  const docs = (docQuery.documents || []) as Array<{ id?: string }>;
+  const docIds = docs.map((d) => d.id).filter((id): id is string =>
+    Boolean(id)
+  );
+  if (docIds.length === 0) return { deleted: 0 };
 
   const steps: unknown[] = [];
 
-  // Delete access grants for each document
-  for (const doc of docs) {
-    const grants = (doc as any).accessGrants || [];
+  // Delete all access grants and edits for each owned document
+  const [grantQueries, editQueries] = await Promise.all([
+    Promise.all(docIds.map((id) =>
+      query({
+        accessGrants: { $: { where: { "document.id": id } } },
+      })
+    )),
+    Promise.all(docIds.map((id) =>
+      query({
+        edits: { $: { where: { "document.id": id } } },
+      })
+    )),
+  ]);
+  for (const result of grantQueries) {
+    const grants = (result.accessGrants || []) as Array<{ id?: string }>;
     for (const g of grants) {
       if (g.id) steps.push(["delete", "accessGrants", g.id, {}]);
     }
   }
-
-  // Delete edits for each document
-  const editQueries = await Promise.all(docIds.map((id) =>
-    query({
-      edits: { $: { where: { "document.id": id } } },
-    })
-  ));
   for (const result of editQueries) {
-    const edits = (result.edits || []) as any[];
+    const edits = (result.edits || []) as Array<{ id?: string }>;
     for (const e of edits) {
       if (e.id) steps.push(["delete", "edits", e.id, {}]);
     }
@@ -422,8 +470,14 @@ export async function deleteDocument(
   documentId: string,
   identityId: string,
 ): Promise<{ success: boolean; deleted: number } | null> {
-  const doc = await getDocumentForIdentity(documentId, identityId);
-  if (!doc) return null;
+  // Only the document creator/owner may delete the document.
+  const docQuery = await query({
+    documents: {
+      $: { where: { id: documentId, "creator.id": identityId } },
+    },
+  });
+  const docs = (docQuery.documents || []) as Array<{ id?: string }>;
+  if (docs.length === 0) return null;
 
   const steps: unknown[] = [];
 
@@ -433,7 +487,7 @@ export async function deleteDocument(
       $: { where: { "document.id": documentId } },
     },
   });
-  const grants = (grantQuery.accessGrants || []) as any[];
+  const grants = (grantQuery.accessGrants || []) as Array<{ id?: string }>;
   for (const g of grants) {
     if (g.id) steps.push(["delete", "accessGrants", g.id, {}]);
   }
@@ -442,7 +496,7 @@ export async function deleteDocument(
   const editQuery = await query({
     edits: { $: { where: { "document.id": documentId } } },
   });
-  const edits = (editQuery.edits || []) as any[];
+  const edits = (editQuery.edits || []) as Array<{ id?: string }>;
   for (const e of edits) {
     if (e.id) steps.push(["delete", "edits", e.id, {}]);
   }

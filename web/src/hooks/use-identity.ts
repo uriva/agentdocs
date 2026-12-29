@@ -36,7 +36,11 @@ interface UseIdentityReturn {
   /** Switch the active identity */
   switchTo: (id: string) => void;
   /** Create a new identity (generates keys, registers with API) */
-  create: (name: string, userId: string) => Promise<StoredIdentity>;
+  create: (
+    name: string,
+    userId: string,
+    refreshToken: string,
+  ) => Promise<StoredIdentity>;
   /** Import an existing identity (already registered server-side) */
   importExisting: (data: {
     id: string;
@@ -75,14 +79,25 @@ export function useIdentity(): UseIdentityReturn {
   );
 
   const create = useCallback(
-    async (name: string, userId: string): Promise<StoredIdentity> => {
+    async (
+      name: string,
+      userId: string,
+      refreshToken: string,
+    ): Promise<StoredIdentity> => {
+      if (!refreshToken) {
+        throw new Error("Missing authentication token — please sign in again");
+      }
+
       // 1. Generate key pair client-side
       const keyPair = await generateIdentityKeyPair();
 
-      // 2. Register public keys with the API
+      // 2. Register public keys with the API using the verified InstantDB session token
       const res = await fetch(`${getApiUrl()}/register-identity`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${refreshToken}`,
+        },
         body: JSON.stringify({
           signingPublicKey: keyPair.signing.publicKey,
           encryptionPublicKey: keyPair.encryption.publicKey,
